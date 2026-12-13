@@ -518,12 +518,17 @@ end
 
 function _configure_jll_runtime_env!(; debug::Bool = false)
 	if !isdefined(qwtw_jll, :Qt_jll) && isdefined(qwtw_jll, :is_available) && qwtw_jll.is_available()
-		if isdefined(qwtw_jll, :PATH)
-			appendEnvItem(getfield(qwtw_jll, :PATH), "PATH"; debug = debug)
+		@static if !Sys.iswindows()
+			if isdefined(qwtw_jll, :PATH)
+				addEnvItem(getfield(qwtw_jll, :PATH), "PATH"; debug = debug)
+			end
 		end
 		if isdefined(qwtw_jll, :LIBPATH)
 			@static if Sys.iswindows()
-				appendEnvItem(getfield(qwtw_jll, :LIBPATH), "PATH"; debug = debug)
+				# Prepend JLL LIBPATH (matching JLLWrappers.adjust_ENV!) so qwproc.exe
+				# resolves CompilerSupportLibraries_jll and Qt6Base_jll DLLs ahead of
+				# any older system MinGW/Strawberry/Git DLLs on PATH.
+				addEnvItem(getfield(qwtw_jll, :LIBPATH), "PATH"; debug = debug)
 			elseif Sys.isapple()
 				addEnvItem(getfield(qwtw_jll, :LIBPATH), "DYLD_FALLBACK_LIBRARY_PATH"; debug = debug)
 			else
@@ -763,8 +768,7 @@ function qstart(; debug = false, qwtw_test = false, libraryName = "libqwtw", mar
 	if !qwtw_test
 		if using_jll
 			_configure_jll_runtime_env!(; debug = debug)
-		end
-		if isfile(qwtw_libName) && Sys.iswindows()
+		elseif isfile(qwtw_libName) && Sys.iswindows()
 			appendEnvItem(dirname(abspath(qwtw_libName)), "PATH"; debug = debug)
 		end
 	end
