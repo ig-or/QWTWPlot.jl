@@ -1,18 +1,22 @@
 name = "QWTWPlot"
 uuid = "193516b8-fe0d-4284-b46c-e203758f96c4"
-version = "2.0.0-DEV"
+version = "2.0.0"
 authors = ["ig-or <19777752+ig-or@users.noreply.github.com> and contributors"]
 
 [deps]
 JSON3 = "0f8b85d8-7281-11e9-16c2-39a750bddbf1"
 Libdl = "8f399da3-3557-5675-b5ff-fb832c97cbdb"
 Printf = "de0858da-6303-5e67-8744-51eddeeeb8d7"
+Qt6Base_jll = "c0090381-4147-56d7-9ebc-da0b1113ec56"
 Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
 Sockets = "6462fe0b-24de-5631-8697-dd941f90decc"
+qwtw_jll = "d5de49f9-40c9-5bd5-980e-f7e357ea5903"
 
 [compat]
 JSON3 = "1.1"
+Qt6Base_jll = "6.10"
 julia = "1.6"
+qwtw_jll = "4"
 
 [extras]
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"

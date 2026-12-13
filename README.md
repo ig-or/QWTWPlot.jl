@@ -4,7 +4,7 @@ This is a fast out-of-process 2D/3D plotting tool for the Julia language. It is 
 quickly draw a lot of points:
  ![](docs/img/logo.png "big plot")
 
-Current version supposed to work for `Windows` _and_ for `Linux` x64 bits.
+Supported out of the box via `qwtw_jll` (`v4+`) across **Windows** (`x86_64`, `i686`), **macOS** (`aarch64` Apple Silicon & `x86_64` Intel), **Linux** (`x86_64`, `aarch64`, `i686`, `armv7l`, `powerpc64le`), and **FreeBSD** (`x86_64`).
 It is very useful for data analysis (like if you have a dynamic systems with a big state vector, sometimes its difficult to say how one variable influence other variable).
 
 ## how to install it

@@ -114,19 +114,27 @@ end
 			end
 			res = timedwait(() -> isready(picked_ch), 0.3)
 			if res != :ok
-				# Fallback to explicit loopback / unicast (needed under VPN tunnels or CI firewalls)
+				# Fallback to explicit loopback / unicast (needed under VPN tunnels, sandboxes, or CI firewalls)
 				@static if Sys.isapple()
-					in_addr = Ref(hton(UInt32(ip"127.0.0.1".host)))
-					ccall(:setsockopt, Cint, (Cint, Cint, Cint, Ptr{UInt32}, UInt32), Base._fd(tx), 0, 9, in_addr, 4)
-					send(tx, IPv4(QWTWPlot.smip), QWTWPlot.udpPort, pkt)
+					try
+						in_addr = Ref(hton(UInt32(ip"127.0.0.1".host)))
+						ccall(:setsockopt, Cint, (Cint, Cint, Cint, Ptr{UInt32}, UInt32), Base._fd(tx), 0, 9, in_addr, 4)
+						send(tx, IPv4(QWTWPlot.smip), QWTWPlot.udpPort, pkt)
+					catch
+					end
 				elseif Sys.islinux()
-					in_addr = Ref(hton(UInt32(ip"127.0.0.1".host)))
-					ccall(:setsockopt, Cint, (Cint, Cint, Cint, Ptr{UInt32}, UInt32), Base._fd(tx), 0, 32, in_addr, 4)
-					send(tx, IPv4(QWTWPlot.smip), QWTWPlot.udpPort, pkt)
-				else
-					send(tx, ip"127.0.0.1", QWTWPlot.udpPort, pkt)
+					try
+						in_addr = Ref(hton(UInt32(ip"127.0.0.1".host)))
+						ccall(:setsockopt, Cint, (Cint, Cint, Cint, Ptr{UInt32}, UInt32), Base._fd(tx), 0, 32, in_addr, 4)
+						send(tx, IPv4(QWTWPlot.smip), QWTWPlot.udpPort, pkt)
+					catch
+					end
 				end
-				res = timedwait(() -> isready(picked_ch), 2.0)
+				res = timedwait(() -> isready(picked_ch), 0.3)
+				if res != :ok
+					send(tx, ip"127.0.0.1", QWTWPlot.udpPort, pkt)
+					res = timedwait(() -> isready(picked_ch), 2.0)
+				end
 			end
 			@test res == :ok
 			if isready(picked_ch)

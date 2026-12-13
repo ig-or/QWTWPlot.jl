@@ -8,6 +8,8 @@ using Printf
 using Libdl
 using Sockets # for multicast UDP callbacks
 import JSON3  # for ~/.qwtw/settings.json
+import Qt6Base_jll
+import qwtw_jll
 
 function __init__()
 	return
@@ -485,9 +487,6 @@ function appendEnvItem(item, var::String; debug = false)
 	return
 end
 
-const _QWTW_JLL_PKGID = Base.PkgId(Base.UUID("d5de49f9-40c9-5bd5-980e-f7e357ea5903"), "qwtw_jll")
-const _QT6BASE_JLL_PKGID = Base.PkgId(Base.UUID("c0090381-4147-56d7-9ebc-da0b1113ec56"), "Qt6Base_jll")
-
 function _platform_lib_ext()::String
 	@static if Sys.iswindows()
 		return ".dll"
@@ -498,63 +497,50 @@ function _platform_lib_ext()::String
 	end
 end
 
-function _try_load_jll(pkgid::Base.PkgId)
-	Base.locate_package(pkgid) === nothing && return nothing
-	try
-		return Base.require(pkgid)
-	catch
-		return nothing
-	end
-end
-
 function _jll_library_path()::Union{Nothing, String}
-	jll = _try_load_jll(_QWTW_JLL_PKGID)
-	jll === nothing && return nothing
-	if isdefined(jll, :is_available) && !Base.invokelatest(jll.is_available)
+	if isdefined(qwtw_jll, :is_available) && !qwtw_jll.is_available()
 		return nothing
 	end
-	# Only use qwtw_jll if it is the Qt6 v3+ build (not legacy Qt5 v2.x which depended on Qt_jll)
-	if isdefined(jll, :Qt_jll)
+	# Only use qwtw_jll if it is the Qt6 v4+ build (not legacy Qt5 v2.x which depended on Qt_jll)
+	if isdefined(qwtw_jll, :Qt_jll)
 		return nothing
 	end
-	if isdefined(jll, :get_qwtw_path)
-		p = String(Base.invokelatest(jll.get_qwtw_path))
+	if isdefined(qwtw_jll, :get_qwtw_path)
+		p = String(qwtw_jll.get_qwtw_path())
 		isfile(p) && return p
 	end
-	if isdefined(jll, :qwtw)
-		p = String(getfield(jll, :qwtw))
+	if isdefined(qwtw_jll, :qwtw)
+		p = String(getfield(qwtw_jll, :qwtw))
 		isfile(p) && return p
 	end
 	return nothing
 end
 
 function _configure_jll_runtime_env!(; debug::Bool = false)
-	jll = _try_load_jll(_QWTW_JLL_PKGID)
-	if jll !== nothing && !isdefined(jll, :Qt_jll) && isdefined(jll, :is_available) && Base.invokelatest(jll.is_available)
-		if isdefined(jll, :PATH)
-			appendEnvItem(getfield(jll, :PATH), "PATH"; debug = debug)
+	if !isdefined(qwtw_jll, :Qt_jll) && isdefined(qwtw_jll, :is_available) && qwtw_jll.is_available()
+		if isdefined(qwtw_jll, :PATH)
+			appendEnvItem(getfield(qwtw_jll, :PATH), "PATH"; debug = debug)
 		end
-		if isdefined(jll, :LIBPATH)
+		if isdefined(qwtw_jll, :LIBPATH)
 			@static if Sys.iswindows()
-				appendEnvItem(getfield(jll, :LIBPATH), "PATH"; debug = debug)
+				appendEnvItem(getfield(qwtw_jll, :LIBPATH), "PATH"; debug = debug)
 			elseif Sys.isapple()
-				addEnvItem(getfield(jll, :LIBPATH), "DYLD_FALLBACK_LIBRARY_PATH"; debug = debug)
+				addEnvItem(getfield(qwtw_jll, :LIBPATH), "DYLD_FALLBACK_LIBRARY_PATH"; debug = debug)
 			else
-				addEnvItem(getfield(jll, :LIBPATH), "LD_LIBRARY_PATH"; debug = debug)
+				addEnvItem(getfield(qwtw_jll, :LIBPATH), "LD_LIBRARY_PATH"; debug = debug)
 			end
 		end
-		if isdefined(jll, :qwproc_path) && !haskey(ENV, "QWTW_PROC_PATH")
-			ENV["QWTW_PROC_PATH"] = String(getfield(jll, :qwproc_path))
-		elseif isdefined(jll, :artifact_dir) && !haskey(ENV, "QWTW_PROC_PATH")
+		if isdefined(qwtw_jll, :qwproc_path) && !haskey(ENV, "QWTW_PROC_PATH")
+			ENV["QWTW_PROC_PATH"] = String(getfield(qwtw_jll, :qwproc_path))
+		elseif isdefined(qwtw_jll, :artifact_dir) && !haskey(ENV, "QWTW_PROC_PATH")
 			exe = Sys.iswindows() ? "qwproc.exe" : "qwproc"
-			cand = joinpath(String(getfield(jll, :artifact_dir)), "bin", exe)
+			cand = joinpath(String(getfield(qwtw_jll, :artifact_dir)), "bin", exe)
 			isfile(cand) && (ENV["QWTW_PROC_PATH"] = cand)
 		end
 	end
 
-	qt6 = _try_load_jll(_QT6BASE_JLL_PKGID)
-	if qt6 !== nothing && isdefined(qt6, :artifact_dir) && !haskey(ENV, "QT_PLUGIN_PATH")
-		ad = String(getfield(qt6, :artifact_dir))
+	if isdefined(Qt6Base_jll, :artifact_dir) && !haskey(ENV, "QT_PLUGIN_PATH")
+		ad = String(getfield(Qt6Base_jll, :artifact_dir))
 		for rel in ("plugins", joinpath("share", "qt6", "plugins"), joinpath("lib", "qt6", "plugins"))
 			pdir = joinpath(ad, rel)
 			if isdir(pdir)
@@ -635,7 +621,11 @@ function _resolve_library_name(libraryName::AbstractString)::String
 		end
 	end
 
-	# 4. Local/workspace Qt6 build output directories (walking up from pwd())
+	# 4. Prebuilt Qt6 qwtw_jll v4+ artifact (default out-of-the-box binary)
+	jll_lib = _jll_library_path()
+	jll_lib !== nothing && return jll_lib
+
+	# 5. Fallback: local/workspace Qt6 build output directories (for platforms without JLL artifacts)
 	plat_dirs = _platform_build_subdirs()
 	search_roots = String[pwd()]
 	cur = pwd()
@@ -647,7 +637,6 @@ function _resolve_library_name(libraryName::AbstractString)::String
 	end
 	push!(search_roots, joinpath(homedir(), ".qwtw"))
 
-	# 5. Check sibling developer workspace in ~/Library/CloudStorage/*/space/qwtw or ~/space/qwtw
 	for cand_base in (
 		joinpath(homedir(), "space", "qwtw"),
 		joinpath(homedir(), "qwtw"),
@@ -682,11 +671,7 @@ function _resolve_library_name(libraryName::AbstractString)::String
 		end
 	end
 
-	# 6. Prebuilt Qt6 qwtw_jll v3+ artifact (when installed via Julia package manager)
-	jll_lib = _jll_library_path()
-	jll_lib !== nothing && return jll_lib
-
-	# 7. Default shared library name for system dynamic linker
+	# 6. Default shared library name for system dynamic linker
 	return default_names[1]
 end
 
@@ -771,10 +756,14 @@ function qstart(; debug = false, qwtw_test = false, libraryName = "libqwtw", mar
 	pleaseStopUdp = false
 
 	qwtw_libName = _resolve_library_name(libraryName)
+	jll_lib = _jll_library_path()
+	using_jll = jll_lib !== nothing && isfile(qwtw_libName) && abspath(qwtw_libName) == abspath(jll_lib)
 
 	saveEnv()
 	if !qwtw_test
-		_configure_jll_runtime_env!(; debug = debug)
+		if using_jll
+			_configure_jll_runtime_env!(; debug = debug)
+		end
 		if isfile(qwtw_libName) && Sys.iswindows()
 			appendEnvItem(dirname(abspath(qwtw_libName)), "PATH"; debug = debug)
 		end
